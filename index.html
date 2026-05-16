@@ -860,6 +860,88 @@ body {
 /* ────────────────────────────────────────────
    PRINT
 ──────────────────────────────────────────── */
+/* ────────────────────────────────────────────
+   RESPONSIVE — MOBILE
+──────────────────────────────────────────── */
+@media (max-width: 700px) {
+  body { height: 100dvh; }
+
+  .slide {
+    padding: 44px 18px 16px;
+    overflow-y: auto;
+    justify-content: flex-start;
+    align-items: center;
+  }
+
+  /* Portada */
+  .s1-logo   { font-size: 3rem; }
+  .s1-title  { font-size: 1.1rem; text-align: center; }
+  .s1-subtitle { font-size: 0.85rem; }
+  .s1-badges { flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .s1-badge  { font-size: 0.82rem; padding: 8px 16px; }
+
+  /* Títulos */
+  .slide-title    { font-size: 1.15rem; }
+  .slide-subtitle { font-size: 0.82rem; margin-bottom: 16px; }
+
+  /* Grids de tarjetas — 5 columnas chicas */
+  .card-grid        { grid-template-columns: repeat(5, 52px); gap: 6px; }
+  .parking-card     { width: 52px !important; border-radius: 6px; }
+  .parking-card .card-num   { font-size: 1rem; }
+  .parking-card .card-icon  { font-size: 0.75rem; }
+  .parking-card .card-label { font-size: 0.42rem; }
+
+  /* Regla de oro */
+  .rule-columns { grid-template-columns: 1fr; gap: 12px; max-width: 100%; }
+  .rule-col     { padding: 18px 16px; }
+  .rule-emoji   { font-size: 2rem; }
+  .golden-rule  { font-size: 0.88rem; padding: 14px 18px; }
+
+  /* Timeline */
+  .timeline    { max-width: 100%; }
+  .step-content h4 { font-size: 0.88rem; }
+  .step-content p  { font-size: 0.78rem; }
+
+  /* Flip demo */
+  .flip-demo-wrapper { width: 220px; height: 138px; }
+  .flip-face .face-emoji  { font-size: 2rem; }
+  .flip-face .face-status { font-size: 1.1rem; }
+  #flip-btn   { font-size: 0.9rem; padding: 10px 28px; }
+
+  /* Escenario Victoria */
+  .scenario-layout {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+  }
+  .parking-zone   { min-width: unset; width: 100%; max-width: 320px; }
+  .car-grid       { grid-template-columns: repeat(5, 1fr); }
+  .car-icon       { font-size: 1.3rem; }
+
+  .state-counter  { flex-wrap: wrap; gap: 8px; }
+  .counter-badge  { min-width: 85px; padding: 10px 12px; }
+  .counter-badge .badge-num   { font-size: 1.5rem; }
+  .counter-badge .badge-label { font-size: 0.65rem; }
+  .confusion-badge { font-size: 0.8rem; padding: 10px 14px; }
+
+  /* Respuesta correcta */
+  .answer-cards   { grid-template-columns: 1fr; gap: 12px; max-width: 100%; }
+  .answer-card    { padding: 16px 14px; }
+  .answer-card h4 { font-size: 0.88rem; }
+  .answer-card p  { font-size: 0.8rem; }
+  .key-message    { font-size: 0.88rem; padding: 14px 18px; }
+
+  /* Resumen */
+  .summary-grid { grid-template-columns: 1fr; gap: 14px; max-width: 100%; }
+  .summary-box  { padding: 16px 14px; }
+  .summary-table { font-size: 0.76rem; }
+  .summary-list li { font-size: 0.82rem; }
+
+  /* Controles */
+  #controls button { padding: 9px 20px; font-size: 0.85rem; }
+}
+
 @media print {
   @page { size: A4 landscape; margin: 12mm 16mm; }
 
