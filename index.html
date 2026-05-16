@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Tarjetas — Sixt Aeropuerto</title>
+<style>
+:root {
+  --sixt-orange: #FF6600;
+  --sixt-dark: #1A1A1A;
+  --sixt-light: #FFF5EE;
+  --card-free: #22C55E;
+  --card-used: #FF6600;
+  --car-color: #3B82F6;
+  --bg: #F1F5F9;
+  --surface: #FFFFFF;
+  --text: #1A1A1A;
+  --muted: #6B7280;
+  --radius: 14px;
+  --transition: 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Progress bar ── */
+#progress-bar {
+  position: fixed;
+  top: 0; left: 0;
+  height: 4px;
+  background: var(--sixt-orange);
+  transition: width 0.35s ease;
+  z-index: 100;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ── Presentation wrapper ── */
+#presentation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Slide container ── */
+#slide-container {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 64px 32px;
+  opacity: 0;
+  transform: translateX(60px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  pointer-events: none;
+}
+
+.slide.active {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: all;
+}
+
+.slide.exit-left {
+  opacity: 0;
+  transform: translateX(-60px);
+}
+
+.slide.exit-right {
+  opacity: 0;
+  transform: translateX(60px);
+}
+
+/* ── Controls ── */
+#controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 14px 0;
+  background: var(--surface);
+  border-top: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+#controls button {
+  background: var(--sixt-orange);
+  color: white;
+  border: none;
+  padding: 10px 28px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+#controls button:hover { opacity: 0.85; transform: scale(1.04); }
+#controls button:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+#slide-counter {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-weight: 500;
+  min-width: 60px;
+  text-align: center;
+}
+
+/* ────────────────────────────────────────────
+   COMPONENTE: Parking Card
+──────────────────────────────────────────── */
+.parking-card {
+  width: 84px;
+  aspect-ratio: 1.6 / 1;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-weight: 700;
+  color: white;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  animation: cardAppear 0.35s ease-out both;
+  animation-delay: calc(var(--i) * 0.05s);
+  transition: box-shadow 0.3s;
+  cursor: default;
+  user-select: none;
+  position: relative;
+}
+
+.parking-card--free  { background: var(--card-free); }
+.parking-card--used  { background: var(--card-used); }
+
+.parking-card .card-icon  { font-size: 1rem; line-height: 1; }
+.parking-card .card-num   { font-size: 1.3rem; line-height: 1; }
+.parking-card .card-label { font-size: 0.5rem; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.9; }
+
+.parking-card.spotlight {
+  box-shadow: 0 0 0 3px white, 0 0 0 6px var(--sixt-orange), 0 0 24px rgba(255,102,0,0.5);
+  animation: spotlightPulse 1.5s ease-in-out infinite;
+}
+
+/* Card grids */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 84px);
+  gap: 10px;
+  justify-content: center;
+}
+
+/* ────────────────────────────────────────────
+   COMPONENTE: State Counter
+──────────────────────────────────────────── */
+.state-counter {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.counter-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 14px 24px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  min-width: 120px;
+}
+
+.counter-badge .badge-icon { font-size: 1.6rem; }
+.counter-badge .badge-num  { font-size: 2.2rem; font-weight: 800; line-height: 1.1; }
+.counter-badge .badge-label { font-size: 0.72rem; color: var(--muted); font-weight: 500; text-align: center; }
+
+.counter-badge--cars  .badge-num { color: var(--car-color); }
+.counter-badge--used  .badge-num { color: var(--sixt-orange); }
+.counter-badge--free  .badge-num { color: var(--card-free); }
+
+/* ────────────────────────────────────────────
+   KEYFRAMES
+──────────────────────────────────────────── */
+@keyframes cardAppear {
+  from { opacity: 0; transform: scale(0.65) translateY(14px); }
+  to   { opacity: 1; transform: scale(1)   translateY(0); }
+}
+
+@keyframes spotlightPulse {
+  0%, 100% { box-shadow: 0 0 0 3px white, 0 0 0 6px var(--sixt-orange), 0 0 24px rgba(255,102,0,0.5); }
+  50%       { box-shadow: 0 0 0 3px white, 0 0 0 8px var(--sixt-orange), 0 0 36px rgba(255,102,0,0.7); }
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(234,179,8,0.5); }
+  50%       { box-shadow: 0 0 0 8px rgba(234,179,8,0); }
+}
+
+@keyframes carLeave {
+  from { opacity: 1; transform: translateX(0) scale(1); }
+  to   { opacity: 0; transform: translateX(80px) scale(0.7); }
+}
+
+@keyframes carArrive {
+  from { opacity: 0; transform: translateX(-70px) scale(0.7); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInBottom {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideInSide {
+  from { opacity: 0; transform: translateX(var(--from-x, -40px)); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes stepReveal {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ────────────────────────────────────────────
+   SLIDE 1 — Portada
+──────────────────────────────────────────── */
+#slide-1 {
+  background: linear-gradient(135deg, #FF6600 0%, #cc4d00 100%);
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 20px,
+      rgba(255,255,255,0.04) 20px,
+      rgba(255,255,255,0.04) 40px
+    ),
+    linear-gradient(135deg, #FF6600 0%, #cc4d00 100%);
+}
+
+.s1-logo {
+  font-size: 5rem;
+  font-weight: 900;
+  color: white;
+  letter-spacing: 0.15em;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  animation: fadeIn 0.6s ease both;
+}
+
+.s1-title {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.95);
+  margin-top: 8px;
+  animation: fadeIn 0.6s 0.2s ease both;
+}
+
+.s1-subtitle {
+  font-size: 1rem;
+  color: rgba(255,255,255,0.75);
+  margin-top: 4px;
+  letter-spacing: 0.05em;
+  animation: fadeIn 0.6s 0.35s ease both;
+}
+
+.s1-badges {
+  display: flex;
+  gap: 20px;
+  margin-top: 40px;
+  animation: fadeIn 0.6s 0.5s ease both;
+}
+
+.s1-badge {
+  background: rgba(255,255,255,0.18);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 999px;
+  padding: 10px 22px;
+  color: white;
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ────────────────────────────────────────────
+   SLIDE 2 — Las 15 tarjetas
+──────────────────────────────────────────── */
+#slide-2 { background: var(--bg); }
+
+.slide-title {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--sixt-dark);
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.slide-subtitle {
+  font-size: 1rem;
+  color: var(--muted);
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.legend {
+  display: flex;
+  gap: 24px;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.legend-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+/* ────────────────────────────────────────────
+   SLIDE 3 — Regla de Oro
+──────────────────────────────────────────── */
+#slide-3 { background: var(--bg); }
+
+.rule-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  width: 100%;
+  max-width: 780px;
+  margin-bottom: 28px;
+}
+
+.rule-col {
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  animation: slideInSide 0.5s ease both;
+}
+
+.rule-col--bad  {
+  background: #FEF2F2;
+  border: 2px solid #FECACA;
+  --from-x: -50px;
+  animation-delay: 0.1s;
+}
+
+.rule-col--good {
+  background: #F0FDF4;
+  border: 2px solid #BBF7D0;
+  --from-x: 50px;
+  animation-delay: 0.2s;
+}
+
+.rule-emoji { font-size: 2.8rem; }
+
+.rule-col h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--sixt-dark);
+}
+
+.rule-col p {
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.rule-arrow {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.rule-badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.rule-badge--red   { background: #EF4444; color: white; }
+.rule-badge--green { background: var(--card-free); color: white; }
+
+.golden-rule {
+  background: var(--sixt-orange);
+  color: white;
+  border-radius: var(--radius);
+  padding: 18px 32px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+  max-width: 700px;
+  line-height: 1.6;
+  animation: slideInBottom 0.5s 0.35s ease both;
+}
+
+/* ────────────────────────────────────────────
+   SLIDE 4 — Flujo Normal
+──────────────────────────────────────────── */
+#slide-4 { background: var(--bg); }
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: 620px;
+  width: 100%;
+}
+
+.step {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  opacity: 0;
+  animation: stepReveal 0.4s ease both;
+  position: relative;
+}
+
+.step + .step::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: -18px;
+  height: 18px;
+  width: 2px;
+  background: #E2E8F0;
+}
+
+.step-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--sixt-orange);
+  color: white;
+  font-weight: 800;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(255,102,0,0.35);
+}
+
+.step-content {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  flex: 1;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+
+.step-content h4 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-content p {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.mini-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #F0FDF4;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #166534;
+  margin-top: 6px;
+}
+
+/* ────────────────────────────────────────────
+   SLIDE 5 — Demo flip
+──────────────────────────────────────────── */
+#slide-5 { background: var(--bg); }
+
+.flip-demo-wrapper {
+  perspective: 1200px;
+  width: 300px;
+  height: 188px;
+  margin: 24px auto;
+}
+
+.flip-demo-inner {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+.flip-demo-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: white;
+  font-weight: 700;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+
+.flip-face--free {
+  background: linear-gradient(135deg, #22C55E, #16A34A);
+}
+
+.flip-face--used {
+  background: linear-gradient(135deg, #FF6600, #CC4D00);
+  transform: rotateY(180deg);
+}
+
+.flip-face .face-emoji  { font-size: 2.8rem; }
+.flip-face .face-status { font-size: 1.5rem; letter-spacing: 2px; }
+.flip-face .face-desc   { font-size: 0.8rem; opacity: 0.85; }
+
+#flip-btn {
+  background: var(--sixt-orange);
+  color: white;
+  border: none;
+  padding: 12px 36px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.2s;
+  margin-top: 8px;
+}
+
+#flip-btn:hover { opacity: 0.85; transform: scale(1.05); }
+
+.flip-hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+/* ────────────────────────────────────────────
+   SLIDES 6, 7, 8 — Escenario Victoria
+──────────────────────────────────────────── */
+.scenario-slide { background: var(--bg); }
+
+.scenario-layout {
+  display: flex;
+  gap: 32px;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  max-width: 960px;
+}
+
+.scenario-cards-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.scenario-cards-section h3 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.parking-zone {
+  background: var(--surface);
+  border: 2.5px dashed #CBD5E1;
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.parking-zone h3 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.car-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.car-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+  transition: opacity 0.3s, transform 0.3s;
+}
+
+.car-icon.leaving {
+  animation: carLeave 0.5s ease forwards;
+}
+
+.car-icon.arriving {
+  animation: carArrive 0.5s ease forwards;
+}
+
+.car-icon.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.confusion-badge {
+  background: #FEF08A;
+  border: 2px solid #FCD34D;
+  border-radius: var(--radius);
+  padding: 12px 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #78350F;
+  text-align: center;
+  max-width: 380px;
+  margin-top: 8px;
+  animation: pulse 1.8s ease-in-out infinite;
+  display: none;
+}
+
+.spotlight-label {
+  background: var(--sixt-orange);
+  color: white;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  max-width: 200px;
+  display: none;
+  animation: fadeIn 0.4s ease both;
+}
+
+/* ────────────────────────────────────────────
+   SLIDE 9 — Respuesta correcta
+──────────────────────────────────────────── */
+#slide-9 {
+  background: linear-gradient(160deg, #FFF5EE 0%, #F8F9FA 60%);
+}
+
+.answer-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  max-width: 900px;
+  width: 100%;
+  margin: 20px 0;
+}
+
+.answer-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 22px 18px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: slideInBottom 0.45s ease both;
+}
+
+.answer-card:nth-child(1) { animation-delay: 0.05s; }
+.answer-card:nth-child(2) { animation-delay: 0.18s; }
+.answer-card:nth-child(3) { animation-delay: 0.31s; }
+
+.answer-card .ac-icon  { font-size: 2rem; }
+.answer-card h4        { font-size: 0.95rem; font-weight: 700; }
+.answer-card p         { font-size: 0.84rem; color: var(--muted); line-height: 1.55; }
+
+.key-message {
+  background: var(--sixt-orange);
+  color: white;
+  border-radius: var(--radius);
+  padding: 18px 36px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  max-width: 800px;
+  line-height: 1.6;
+  animation: slideInBottom 0.45s 0.45s ease both;
+}
+
+/* ────────────────────────────────────────────
+   SLIDE 10 — Resumen
+──────────────────────────────────────────── */
+#slide-10 { background: var(--bg); padding-bottom: 20px; }
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  max-width: 900px;
+  width: 100%;
+  margin: 12px 0;
+}
+
+.summary-box {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+}
+
+.summary-box h3 {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--sixt-orange);
+  margin-bottom: 14px;
+}
+
+.summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.summary-table th {
+  text-align: left;
+  padding: 6px 8px;
+  background: var(--bg);
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+.summary-table td {
+  padding: 8px 8px;
+  border-bottom: 1px solid #F1F5F9;
+  line-height: 1.4;
+}
+
+.summary-table tr:last-child td { border-bottom: none; }
+
+.summary-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.summary-list li .step-num {
+  background: var(--sixt-orange);
+  color: white;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+#print-btn {
+  background: var(--sixt-dark);
+  color: white;
+  border: none;
+  padding: 10px 26px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  margin-top: 12px;
+}
+
+#print-btn:hover { opacity: 0.75; }
+
+.footer-text {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 8px;
+  text-align: center;
+}
+
+.badge-ok    { color: var(--card-free); font-weight: 700; }
+.badge-warn  { color: var(--sixt-orange); font-weight: 700; }
+.badge-money { color: #EF4444; font-weight: 700; }
+
+/* ────────────────────────────────────────────
+   PRINT
+──────────────────────────────────────────── */
+@media print {
+  @page { size: A4 landscape; margin: 12mm 16mm; }
+
+  body { overflow: visible; height: auto; }
+
+  #progress-bar, #controls, #print-btn { display: none !important; }
+
+  #presentation { display: block; overflow: visible; }
+  #slide-container { position: static; overflow: visible; height: auto; }
+
+  .slide {
+    position: static !important;
+    display: flex !important;
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: all !important;
+    page-break-after: always;
+    break-after: page;
+    height: 185mm;
+    padding: 24px 32px;
+  }
+
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .confusion-badge, .spotlight-label {
+    display: block !important;
+  }
+
+  .car-icon.gone { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="progress-bar"></div>
+
+<div id="presentation">
+  <div id="slide-container">
+
+    <!-- ══════════════════════════════════════
+         SLIDE 1 — Portada
+    ══════════════════════════════════════ -->
+    <section class="slide" id="slide-1">
+      <div class="s1-logo">SIXT</div>
+      <div class="s1-title">Sistema de Tarjetas de Estacionamiento</div>
+      <div class="s1-subtitle">Aeropuerto — Guía Operativa</div>
+      <div class="s1-badges">
+        <div class="s1-badge">🅿️ 15 tarjetas</div>
+        <div class="s1-badge">🚗 Flota activa</div>
+        <div class="s1-badge">⏱️ 10 min gratis</div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 2 — Las 15 tarjetas
+    ══════════════════════════════════════ -->
+    <section class="slide" id="slide-2">
+      <div class="slide-title">Tenemos 15 tarjetas de estacionamiento</div>
+      <div class="slide-subtitle">Cada una tiene exactamente dos estados posibles</div>
+      <div class="card-grid" id="grid-slide2"></div>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:var(--card-free)"></div>
+          LIBRE — sin auto asociado, costo 0
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:var(--card-used)"></div>
+          USADA — auto dentro del parking
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 3 — Regla de Oro
+    ══════════════════════════════════════ -->
+    <section class="slide" id="slide-3">
+      <div class="slide-title">La Regla de Oro</div>
+      <div class="rule-columns">
+        <div class="rule-col rule-col--bad">
+          <div class="rule-emoji">❌</div>
+          <h3>Auto dentro SIN tarjeta</h3>
+          <div style="font-size:1.8rem">🚗 + ❓</div>
+          <div class="rule-arrow" style="color:#EF4444">→ COBRA POR MINUTO</div>
+          <p>Cada minuto que pasa, el estacionamiento acumula costo. Hay que pagar al salir.</p>
+          <span class="rule-badge rule-badge--red">PROBLEMA</span>
+        </div>
+        <div class="rule-col rule-col--good">
+          <div class="rule-emoji">✅</div>
+          <h3>Tarjeta LIBRE sin auto</h3>
+          <div style="font-size:1.8rem">🅿️ ✔️</div>
+          <div class="rule-arrow" style="color:var(--card-free)">→ COSTO CERO</div>
+          <p>La tarjeta simplemente está esperando el próximo auto que entre al parking.</p>
+          <span class="rule-badge rule-badge--green">SOLO ESPERA</span>
+        </div>
+      </div>
+      <div class="golden-rule">
+        💡 La tarjeta libre <strong>no es un problema.</strong>&nbsp; El auto sin tarjeta <strong>sí.</strong>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 4 — Flujo Normal
+    ══════════════════════════════════════ -->
+    <section class="slide" id="slide-4">
+      <div class="slide-title">¿Cómo funciona el flujo?</div>
+      <div class="slide-subtitle" style="margin-bottom:12px">Cuando un cliente devuelve un auto</div>
+      <div class="timeline" id="timeline">
+        <div class="step" style="animation-delay:0.1s">
+          <div class="step-circle">1</div>
+          <div class="step-content">
+            <h4>⏱️ Cliente devuelve auto con ticket</h4>
+            <p>El ticket tiene <strong>10 minutos gratis</strong> desde que el auto entró al parking.</p>
+          </div>
+        </div>
+        <div class="step" style="animation-delay:0.25s">
+          <div class="step-circle">2</div>
+          <div class="step-content">
+            <h4>🚗 Salimos ANTES de los 10 min</h4>
+            <p>Usamos el ticket del cliente para salir. Aprovechamos la ventana gratuita y evitamos cualquier cobro.</p>
+          </div>
+        </div>
+        <div class="step" style="animation-delay:0.4s">
+          <div class="step-circle">3</div>
+          <div class="step-content">
+            <h4>🔄 Entramos inmediatamente con tarjeta libre</h4>
+            <p>Tomamos una tarjeta que estaba libre y la usamos para ingresar.</p>
+            <div class="mini-flip">🟢 LIBRE &nbsp;→&nbsp; 🟠 USADA</div>
+          </div>
+        </div>
+        <div class="step" style="animation-delay:0.55s">
+          <div class="step-circle">4</div>
+          <div class="step-content">
+            <h4>✅ Auto dentro, tarjeta usada — sistema equilibrado</h4>
+            <p>Costo de estacionamiento: <strong>$0.</strong> Podemos seguir operando con tranquilidad.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 5 — Demo flip
+    ══════════════════════════════════════ -->
+    <section class="slide" id="slide-5">
+      <div class="slide-title">Cambio de estado de una tarjeta</div>
+      <div class="slide-subtitle">El mecanismo central del sistema</div>
+
+      <div class="flip-demo-wrapper">
+        <div class="flip-demo-inner" id="flip-inner">
+          <div class="flip-face flip-face--free">
+            <div class="face-emoji">🅿️</div>
+            <div class="face-status">LIBRE</div>
+            <div class="face-desc">Sin auto asociado — costo 0</div>
+          </div>
+          <div class="flip-face flip-face--used">
+            <div class="face-emoji">🚗</div>
+            <div class="face-status">USADA</div>
+            <div class="face-desc">Auto dentro del parking</div>
+          </div>
+        </div>
+      </div>
+
+      <button id="flip-btn">🔄 Cambiar estado</button>
+      <p class="flip-hint">Cuando entra un auto → USADA &nbsp;|&nbsp; Cuando sale → LIBRE</p>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 6 — Escenario Victoria: inicio
+    ══════════════════════════════════════ -->
+    <section class="slide scenario-slide" id="slide-6">
+      <div class="slide-title">Situación inicial de Victoria</div>
+      <div class="slide-subtitle">10 autos adentro con sus 10 tarjetas — 5 tarjetas libres esperando</div>
+
+      <div class="scenario-layout">
+        <div class="scenario-cards-section">
+          <h3>🅿️ Tarjetas</h3>
+          <div class="card-grid" id="grid-s6" style="grid-template-columns: repeat(5, 72px); gap: 8px;"></div>
+        </div>
+
+        <div class="parking-zone">
+          <h3>🏗️ Zona Parking</h3>
+          <div class="car-grid" id="cars-s6"></div>
+        </div>
+      </div>
+
+      <div class="state-counter">
+        <div class="counter-badge counter-badge--cars">
+          <span class="badge-icon">🚗</span>
+          <span class="badge-num">10</span>
+          <span class="badge-label">autos adentro</span>
+        </div>
+        <div class="counter-badge counter-badge--used">
+          <span class="badge-icon">🟠</span>
+          <span class="badge-num">10</span>
+          <span class="badge-label">tarjetas usadas</span>
+        </div>
+        <div class="counter-badge counter-badge--free">
+          <span class="badge-icon">🟢</span>
+          <span class="badge-num">5</span>
+          <span class="badge-label">tarjetas libres</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 7 — Saca 2 autos
+    ══════════════════════════════════════ -->
+    <section class="slide scenario-slide" id="slide-7">
+      <div class="slide-title">Victoria saca 2 autos sucios al lavado</div>
+      <div class="slide-subtitle">Usa 2 tarjetas para salir — ambas quedan libres</div>
+
+      <div class="scenario-layout">
+        <div class="scenario-cards-section">
+          <h3>🅿️ Tarjetas</h3>
+          <div class="card-grid" id="grid-s7" style="grid-template-columns: repeat(5, 72px); gap: 8px;"></div>
+        </div>
+        <div class="parking-zone">
+          <h3>🏗️ Zona Parking</h3>
+          <div class="car-grid" id="cars-s7"></div>
+        </div>
+      </div>
+
+      <div class="state-counter">
+        <div class="counter-badge counter-badge--cars">
+          <span class="badge-icon">🚗</span>
+          <span class="badge-num" id="cnt7-cars">10</span>
+          <span class="badge-label">autos adentro</span>
+        </div>
+        <div class="counter-badge counter-badge--used">
+          <span class="badge-icon">🟠</span>
+          <span class="badge-num" id="cnt7-used">10</span>
+          <span class="badge-label">tarjetas usadas</span>
+        </div>
+        <div class="counter-badge counter-badge--free">
+          <span class="badge-icon">🟢</span>
+          <span class="badge-num" id="cnt7-free">5</span>
+          <span class="badge-label">tarjetas libres</span>
+        </div>
+      </div>
+
+      <div class="confusion-badge" id="confusion-badge">
+        😕 Victoria: "¿Qué hago con tantas tarjetas libres?"
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 8 — Vuelve 1 auto
+    ══════════════════════════════════════ -->
+    <section class="slide scenario-slide" id="slide-8">
+      <div class="slide-title">Trae 1 auto limpio de vuelta</div>
+      <div class="slide-subtitle">Entra con una tarjeta libre → vuelve a quedar usada</div>
+
+      <div class="scenario-layout">
+        <div class="scenario-cards-section">
+          <h3>🅿️ Tarjetas</h3>
+          <div class="card-grid" id="grid-s8" style="grid-template-columns: repeat(5, 72px); gap: 8px;"></div>
+          <div class="spotlight-label" id="spotlight-label">¡Solo está esperando!</div>
+        </div>
+        <div class="parking-zone">
+          <h3>🏗️ Zona Parking</h3>
+          <div class="car-grid" id="cars-s8"></div>
+        </div>
+      </div>
+
+      <div class="state-counter">
+        <div class="counter-badge counter-badge--cars">
+          <span class="badge-icon">🚗</span>
+          <span class="badge-num" id="cnt8-cars">8</span>
+          <span class="badge-label">autos adentro</span>
+        </div>
+        <div class="counter-badge counter-badge--used">
+          <span class="badge-icon">🟠</span>
+          <span class="badge-num" id="cnt8-used">8</span>
+          <span class="badge-label">tarjetas usadas</span>
+        </div>
+        <div class="counter-badge counter-badge--free">
+          <span class="badge-icon">🟢</span>
+          <span class="badge-num" id="cnt8-free">7</span>
+          <span class="badge-label">tarjetas libres</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 9 — Respuesta correcta
+    ══════════════════════════════════════ -->
+    <section class="slide" id="slide-9">
+      <div class="slide-title">La tarjeta libre no es un problema</div>
+      <div class="slide-subtitle">Así que lo que tenemos que entender es esto</div>
+
+      <div class="answer-cards">
+        <div class="answer-card">
+          <div class="ac-icon">💡</div>
+          <h4>¿Qué significa 1 tarjeta libre?</h4>
+          <p>Hay 9 autos dentro, <strong>todos protegidos</strong> con su tarjeta. La libre simplemente espera al próximo auto que llegue.</p>
+        </div>
+        <div class="answer-card">
+          <div class="ac-icon">✅</div>
+          <h4>¿Cuándo hay que pagar ticket?</h4>
+          <p>Solo si entra un auto <strong>sin tarjeta disponible.</strong> Se paga el ticket, se reencuadra el sistema, y listo. No es catástrofe.</p>
+        </div>
+        <div class="answer-card">
+          <div class="ac-icon">🎯</div>
+          <h4>El objetivo real</h4>
+          <p>Ningún auto adentro sin su tarjeta. Las tarjetas libres son un <strong>activo disponible,</strong> no un error.</p>
+        </div>
+      </div>
+
+      <div class="key-message">
+        Si no cuadra perfectamente → se paga un ticket y ya. &nbsp;No es catástrofe.<br>
+        <span style="font-size:0.85rem;opacity:0.85">Lo que siempre queremos evitar: autos dentro <em>sin</em> tarjeta.</span>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         SLIDE 10 — Resumen + Print
+    ══════════════════════════════════════ -->
+    <section class="slide" id="slide-10">
+      <div class="slide-title" style="margin-bottom:10px">Resumen del sistema</div>
+
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h3>📊 Estados y costos</h3>
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>Estado</th>
+                <th>Costo</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>🚗 Auto dentro + tarjeta usada</td>
+                <td><span class="badge-ok">$0</span></td>
+                <td>Normal ✅</td>
+              </tr>
+              <tr>
+                <td>🟢 Tarjeta libre (sin auto)</td>
+                <td><span class="badge-ok">$0</span></td>
+                <td>Esperar próximo auto</td>
+              </tr>
+              <tr>
+                <td>❌ Auto dentro sin tarjeta</td>
+                <td><span class="badge-money">💸 por min</span></td>
+                <td>Salir con tarjeta libre</td>
+              </tr>
+              <tr>
+                <td>⏱️ Ticket de cliente (10 min)</td>
+                <td><span class="badge-warn">0 si sale rápido</span></td>
+                <td>Salir + entrar con tarjeta</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="summary-box">
+          <h3>🔄 Flujo correcto</h3>
+          <ul class="summary-list">
+            <li>
+              <span class="step-num">1</span>
+              Cliente devuelve auto con ticket (10 min gratis)
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              Salir antes de los 10 min usando ese ticket
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              Volver a entrar inmediatamente con una tarjeta libre → queda usada
+            </li>
+            <li>
+              <span class="step-num">4</span>
+              Al rotar autos al lavado: salir con auto sucio + tarjeta → entra auto limpio + misma tarjeta
+            </li>
+            <li>
+              <span class="step-num">5</span>
+              Si no cuadra: pagar ticket del auto sin tarjeta y reencuadrar
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <button id="print-btn" onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button>
+      <div class="footer-text">Sixt Aeropuerto — Sistema de tarjetas v1.0</div>
+    </section>
+
+  </div><!-- /slide-container -->
+
+  <nav id="controls">
+    <button id="prev-btn" disabled>← Anterior</button>
+    <span id="slide-counter">1 / 10</span>
+    <button id="next-btn">Siguiente →</button>
+  </nav>
+</div><!-- /presentation -->
+
+<script>
+/* ── State ── */
+const TOTAL = 10;
+const state = {
+  current: 0,
+  animationsRun: new Set(),
+  slide7Done: false,
+  slide8Done: false
+};
+
+const slides    = document.querySelectorAll('.slide');
+const prevBtn   = document.getElementById('prev-btn');
+const nextBtn   = document.getElementById('next-btn');
+const counter   = document.getElementById('slide-counter');
+const progressBar = document.getElementById('progress-bar');
+
+/* ── Parking card renderer ── */
+function renderCardGrid(containerId, cardStates, size = 84) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  cardStates.forEach((card, i) => {
+    const div = document.createElement('div');
+    div.className = `parking-card parking-card--${card.state}`;
+    div.style.setProperty('--i', i);
+    div.style.width = size + 'px';
+    div.dataset.cardId = card.id;
+    div.innerHTML = `
+      <span class="card-icon">${card.state === 'used' ? '🚗' : '🅿️'}</span>
+      <span class="card-num">${card.id}</span>
+      <span class="card-label">${card.state === 'used' ? 'USADA' : 'LIBRE'}</span>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function renderCars(containerId, count, totalSlots = 10) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  for (let i = 0; i < totalSlots; i++) {
+    const span = document.createElement('span');
+    span.className = 'car-icon' + (i >= count ? ' gone' : '');
+    span.dataset.carIdx = i;
+    span.textContent = '🚗';
+    container.appendChild(span);
+  }
+}
+
+/* ── Card data ── */
+const DATA = {
+  slide2:  Array.from({length:15}, (_,i) => ({id:i+1, state:'free'})),
+  slide6:  [
+    ...Array.from({length:10}, (_,i) => ({id:i+1,  state:'used'})),
+    ...Array.from({length:5},  (_,i) => ({id:i+11, state:'free'}))
+  ],
+  slide7initial: [
+    ...Array.from({length:10}, (_,i) => ({id:i+1,  state:'used'})),
+    ...Array.from({length:5},  (_,i) => ({id:i+11, state:'free'}))
+  ],
+  slide7final: [
+    ...Array.from({length:8},  (_,i) => ({id:i+1,  state:'used'})),
+    ...Array.from({length:7},  (_,i) => ({id:i+8,  state:'free'}))
+  ],
+  slide8initial: [
+    ...Array.from({length:8},  (_,i) => ({id:i+1,  state:'used'})),
+    ...Array.from({length:7},  (_,i) => ({id:i+8,  state:'free'}))
+  ],
+  slide8final: [
+    ...Array.from({length:9},  (_,i) => ({id:i+1,  state:'used'})),
+    ...Array.from({length:6},  (_,i) => ({id:i+9,  state:'free'}))
+  ]
+};
+
+/* ── Counter animation ── */
+function animateCounter(el, from, to) {
+  const duration = 600;
+  const start = performance.now();
+  (function tick(now) {
+    const p = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * ease);
+    if (p < 1) requestAnimationFrame(tick);
+  })(performance.now());
+}
+
+/* ── Flip a card element to new state ── */
+function flipCard(cardEl, toState, delay = 0) {
+  setTimeout(() => {
+    cardEl.style.transition = 'background-color 0.15s ease, transform 0.3s ease';
+    cardEl.style.transform = 'rotateY(90deg) scale(0.9)';
+    setTimeout(() => {
+      cardEl.className = `parking-card parking-card--${toState}`;
+      cardEl.querySelector('.card-icon').textContent  = toState === 'used' ? '🚗' : '🅿️';
+      cardEl.querySelector('.card-label').textContent = toState === 'used' ? 'USADA' : 'LIBRE';
+      cardEl.style.transform = 'rotateY(-90deg) scale(0.9)';
+      setTimeout(() => { cardEl.style.transform = 'rotateY(0deg) scale(1)'; }, 20);
+    }, 300);
+  }, delay);
+}
+
+/* ── Slide 7 animation ── */
+function runSlide7() {
+  if (state.slide7Done) return;
+  state.slide7Done = true;
+
+  const grid   = document.getElementById('grid-s7');
+  const carsEl = document.getElementById('cars-s7');
+  const badge  = document.getElementById('confusion-badge');
+
+  renderCardGrid('grid-s7', DATA.slide7initial, 68);
+  renderCars('cars-s7', 10);
+
+  const card10 = grid.querySelector('[data-card-id="10"]');
+  const card9  = grid.querySelector('[data-card-id="9"]');
+
+  // t=500 tarjeta 10 → libre
+  flipCard(card10, 'free', 500);
+  // t=500 auto 9 sale (index 9)
+  setTimeout(() => {
+    const car = carsEl.querySelector('[data-car-idx="9"]');
+    if (car) { car.classList.add('leaving'); setTimeout(() => car.classList.add('gone'), 500); }
+  }, 500);
+
+  // t=950 tarjeta 9 → libre
+  flipCard(card9, 'free', 950);
+  setTimeout(() => {
+    const car = carsEl.querySelector('[data-car-idx="8"]');
+    if (car) { car.classList.add('leaving'); setTimeout(() => car.classList.add('gone'), 500); }
+  }, 950);
+
+  // t=1400 contadores
+  setTimeout(() => {
+    animateCounter(document.getElementById('cnt7-cars'), 10, 8);
+    animateCounter(document.getElementById('cnt7-used'), 10, 8);
+    animateCounter(document.getElementById('cnt7-free'), 5,  7);
+  }, 1400);
+
+  // t=2000 badge confusión
+  setTimeout(() => {
+    badge.style.display = 'block';
+    badge.style.animation = 'fadeIn 0.4s ease both, pulse 1.8s 0.4s ease-in-out infinite';
+  }, 2000);
+}
+
+/* ── Slide 8 animation ── */
+function runSlide8() {
+  if (state.slide8Done) return;
+  state.slide8Done = true;
+
+  const carsEl = document.getElementById('cars-s8');
+  const label  = document.getElementById('spotlight-label');
+
+  renderCardGrid('grid-s8', DATA.slide8initial, 68);
+  renderCars('cars-s8', 8);
+
+  const grid  = document.getElementById('grid-s8');
+  const card9 = grid.querySelector('[data-card-id="9"]');
+
+  // t=500 tarjeta 9 → usada
+  flipCard(card9, 'used', 500);
+  setTimeout(() => {
+    const slot = carsEl.querySelector('[data-car-idx="8"]');
+    if (slot) {
+      slot.classList.remove('gone');
+      slot.style.animation = 'carArrive 0.5s ease forwards';
+    }
+  }, 500);
+
+  // t=1000 contadores
+  setTimeout(() => {
+    animateCounter(document.getElementById('cnt8-cars'), 8, 9);
+    animateCounter(document.getElementById('cnt8-used'), 8, 9);
+    animateCounter(document.getElementById('cnt8-free'), 7, 1);
+  }, 1000);
+
+  // t=1600 spotlight en tarjeta libre restante + label
+  setTimeout(() => {
+    const freeCard = grid.querySelector('.parking-card--free');
+    if (freeCard) freeCard.classList.add('spotlight');
+    label.style.display = 'block';
+  }, 1600);
+}
+
+/* ── Slide entry init ── */
+function initSlide(idx) {
+  if (idx === 1)  { renderCardGrid('grid-slide2', DATA.slide2); }
+  if (idx === 5)  { renderCardGrid('grid-s6', DATA.slide6, 68); renderCars('cars-s6', 10); }
+  if (idx === 6)  { runSlide7(); }
+  if (idx === 7)  {
+    renderCardGrid('grid-s8', DATA.slide8initial, 68);
+    renderCars('cars-s8', 8);
+    runSlide8();
+  }
+}
+
+/* ── Navigation ── */
+function goToSlide(next, direction) {
+  const current = state.current;
+  if (next < 0 || next >= TOTAL) return;
+
+  const exitClass = direction === 'forward' ? 'exit-left' : 'exit-right';
+  const enterOffset = direction === 'forward' ? '60px' : '-60px';
+
+  slides[current].classList.add(exitClass);
+  slides[current].classList.remove('active');
+
+  slides[next].style.transform = `translateX(${enterOffset})`;
+  slides[next].style.opacity   = '0';
+
+  requestAnimationFrame(() => {
+    slides[next].classList.add('active');
+    setTimeout(() => {
+      slides[next].style.transform = '';
+      slides[next].style.opacity   = '';
+    }, 20);
+  });
+
+  setTimeout(() => slides[current].classList.remove(exitClass), 380);
+
+  state.current = next;
+  counter.textContent = `${next + 1} / ${TOTAL}`;
+  progressBar.style.width = `${(next + 1) / TOTAL * 100}%`;
+  prevBtn.disabled = next === 0;
+  nextBtn.disabled = next === TOTAL - 1;
+
+  initSlide(next);
+}
+
+prevBtn.addEventListener('click', () => goToSlide(state.current - 1, 'backward'));
+nextBtn.addEventListener('click', () => goToSlide(state.current + 1, 'forward'));
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goToSlide(state.current + 1, 'forward'); }
+  if (e.key === 'ArrowLeft')                   { e.preventDefault(); goToSlide(state.current - 1, 'backward'); }
+});
+
+/* ── Flip demo (slide 5) ── */
+document.getElementById('flip-btn').addEventListener('click', () => {
+  document.getElementById('flip-inner').classList.toggle('flipped');
+});
+
+/* ── Init ── */
+slides[0].classList.add('active');
+progressBar.style.width = `${1 / TOTAL * 100}%`;
+</script>
+</body>
+</html>
